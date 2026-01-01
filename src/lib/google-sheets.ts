@@ -1,4 +1,4 @@
-import { GoogleSpreadsheet } from 'google-spreadsheet';
+import { GoogleSpreadsheet, GoogleSpreadsheetWorksheet } from 'google-spreadsheet';
 import { JWT } from 'google-auth-library';
 import type { Appointment } from './types';
 
@@ -7,7 +7,7 @@ function getServiceAccountAuth() {
     const PRIVATE_KEY = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
     
     if (!CLIENT_EMAIL || !PRIVATE_KEY) {
-      return { error: 'Google Sheets client email or private key are not set in environment variables.' };
+      return { error: 'Google Sheets API credentials are not configured correctly. Please make sure the following environment variables are set: GOOGLE_CLIENT_EMAIL, and GOOGLE_PRIVATE_KEY.' };
     }
 
     return { 
@@ -20,7 +20,7 @@ function getServiceAccountAuth() {
 }
 
 
-async function getSheet() {
+async function getSheet(): Promise<GoogleSpreadsheetWorksheet> {
   const SHEET_ID = process.env.GOOGLE_SHEET_ID;
   if (!SHEET_ID) {
     throw new Error('Google Sheets ID is not set in environment variables.');
@@ -34,10 +34,7 @@ async function getSheet() {
   const doc = new GoogleSpreadsheet(SHEET_ID, authResult.auth);
   await doc.loadInfo();
   let sheet = doc.sheetsByIndex[0];
-  if (!sheet) {
-    sheet = await doc.addSheet({ title: 'Appointments' });
-  }
-
+  
   const headers = [
     'appointment_id',
     'created_at',
@@ -49,12 +46,20 @@ async function getSheet() {
     'notes',
     'diagnosed',
   ];
+
+  if (!sheet) {
+    sheet = await doc.addSheet({ title: 'Appointments', headerValues: headers });
+    return sheet;
+  }
   
+  // Ensure headers are loaded before comparing them.
+  await sheet.loadHeaderRow();
   const currentHeaders = sheet.headerValues || [];
-  if (JSON.stringify(currentHeaders) !== JSON.stringify(headers)) {
+  const headersMatch = headers.length === currentHeaders.length && headers.every((value, index) => value === currentHeaders[index]);
+
+  if (!headersMatch) {
       await sheet.setHeaderRow(headers);
   }
-
 
   return sheet;
 }
