@@ -2,25 +2,36 @@ import { GoogleSpreadsheet } from 'google-spreadsheet';
 import { JWT } from 'google-auth-library';
 import type { Appointment } from './types';
 
-const SHEET_ID = process.env.GOOGLE_SHEET_ID;
-const CLIENT_EMAIL = process.env.GOOGLE_CLIENT_EMAIL;
-const PRIVATE_KEY = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+function getServiceAccountAuth() {
+    const CLIENT_EMAIL = process.env.GOOGLE_CLIENT_EMAIL;
+    const PRIVATE_KEY = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, '\n');
+    
+    if (!CLIENT_EMAIL || !PRIVATE_KEY) {
+      return { error: 'Google Sheets client email or private key are not set in environment variables.' };
+    }
 
-if (!SHEET_ID || !CLIENT_EMAIL || !PRIVATE_KEY) {
-  // We throw an error here which will be caught by the calling function (e.g., in the API route or server component)
-  // This prevents the app from starting/building if creds are missing, but allows for graceful error display on the frontend.
-  throw new Error('Google Sheets credentials are not set in environment variables.');
+    return { 
+        auth: new JWT({
+            email: CLIENT_EMAIL,
+            key: PRIVATE_KEY,
+            scopes: ['https://www.googleapis.com/auth/spreadsheets'],
+        })
+    };
 }
 
-const serviceAccountAuth = new JWT({
-  email: CLIENT_EMAIL,
-  key: PRIVATE_KEY,
-  scopes: ['https://www.googleapis.com/auth/spreadsheets'],
-});
-
-const doc = new GoogleSpreadsheet(SHEET_ID, serviceAccountAuth);
 
 async function getSheet() {
+  const SHEET_ID = process.env.GOOGLE_SHEET_ID;
+  if (!SHEET_ID) {
+    throw new Error('Google Sheets ID is not set in environment variables.');
+  }
+
+  const authResult = getServiceAccountAuth();
+  if ('error' in authResult) {
+    throw new Error(authResult.error);
+  }
+
+  const doc = new GoogleSpreadsheet(SHEET_ID, authResult.auth);
   await doc.loadInfo();
   let sheet = doc.sheetsByIndex[0];
   if (!sheet) {

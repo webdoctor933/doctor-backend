@@ -12,8 +12,8 @@ async function loadAppointments(): Promise<{ appointments?: Appointment[], error
     };
   } catch (error: any) {
     console.error("Error loading appointments:", error.message);
-    if (error.message.includes('Google Sheets credentials')) {
-        return { error: "Google Sheets API credentials are not configured on the server. Please set up GOOGLE_SHEET_ID, GOOGLE_CLIENT_EMAIL, and GOOGLE_PRIVATE_KEY environment variables." };
+    if (error.message.includes('Google Sheets')) {
+        return { error: `Google Sheets API credentials are not configured correctly. Please make sure the following environment variables are set: GOOGLE_SHEET_ID, GOOGLE_CLIENT_EMAIL, and GOOGLE_PRIVATE_KEY. Error: ${error.message}` };
     }
     return { error: "Could not connect to the database. Please check the server logs for more details." };
   }
